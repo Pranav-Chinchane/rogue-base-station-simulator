@@ -1,0 +1,21 @@
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs / temp
+*.log
+
+# Local reference / planning docs (kept private, not published)
+PROJECT_HANDOFF.md
+idea.md
+PRD.md
+SDLC.md
+IDEA_PRESENTATION.md
+Idea_Presentation.pptx

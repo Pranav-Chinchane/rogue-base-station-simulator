@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rogue Base Station Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Classic scripts with defer (not ES modules), so the app runs by opening
+       this file directly (file://) in Chrome or Edge. Order matters:
+       utils -> simulator (state) -> ui (renders and wires controls). -->
+  <script src="js/utils.js" defer></script>
+  <script src="js/simulator.js" defer></script>
+  <script src="js/radio.js" defer></script>
+  <script src="js/suci.js" defer></script>
+  <script src="js/identity.js" defer></script>
+  <script src="js/attack.js" defer></script>
+  <script src="js/detector.js" defer></script>
+  <script src="js/defence.js" defer></script>
+  <script src="js/walkthrough.js" defer></script>
+  <script src="js/ui.js" defer></script>
+</head>
+<body>
+  <!-- Top navigation. Buttons switch views without reloading the page. -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2L4 6v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-text">RogueBTS<span class="brand-sub">/ 5G Security Lab</span></span>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-btn" data-view="walk">Walkthrough</button>
+      <button class="nav-btn" data-view="radio">Radio Lab</button>
+      <button class="nav-btn" data-view="identity">Identity Lab</button>
+      <button class="nav-btn" data-view="downgrade">Downgrade Lab</button>
+      <button class="nav-btn" data-view="defence">Defence Lab</button>
+    </nav>
+    <span class="live-pill"><i></i>LAB ACTIVE</span>
+  </header>
+
+  <div class="layout">
+    <!-- Main area: the five views. Only the one with .active is shown. -->
+    <main class="content">
+
+      <section class="view" id="view-walk">
+        <h1 class="view-title">Walkthrough</h1>
+
+        <!-- legend -->
+        <div class="wlegend">
+          <span><i class="dot-legit"></i> legitimate flow</span>
+          <span><i class="dot-attack"></i> attack / malicious</span>
+          <span><i class="dot-def"></i> defence control</span>
+        </div>
+
+        <!-- stage progress dots -->
+        <ol class="wstages" id="w-stages"></ol>
+
+        <div class="wplayer">
+        <!-- animated diagram -->
+        <div class="card wdiagram">
+          <svg viewBox="30 34 650 372" class="wsvg" aria-label="Attack flow diagram">
+            <!-- broadcasting signal waves from the fake tower (shown when it serves) -->
+            <g id="w-waves" transform="translate(120,211)">
+              <circle r="34" /><circle r="34" /><circle r="34" />
+            </g>
+
+            <!-- flow lines (behind the nodes) -->
+            <path id="p-legit1" class="flow legit" d="M360 322 L360 120" />
+            <path id="p-legit2" class="flow legit" d="M420 90 L540 90" />
+            <path id="p-attack" class="flow attack" d="M185 210 L300 345" />
+            <path id="p-exfil"  class="flow attack" d="M120 238 L120 322" />
+
+            <!-- Real gNB -->
+            <g class="wnode legit" id="n-real">
+              <rect x="300" y="62" width="120" height="58" rx="8" />
+              <rect x="300" y="62" width="120" height="4" rx="2" class="stripe" />
+              <text x="360" y="88" text-anchor="middle" class="wn-title">Real gNB</text>
+              <text x="360" y="106" text-anchor="middle" class="wn-sub">5G tower</text>
+            </g>
+            <!-- 5G Core -->
+            <g class="wnode legit" id="n-core">
+              <rect x="540" y="62" width="120" height="58" rx="8" />
+              <rect x="540" y="62" width="120" height="4" rx="2" class="stripe" />
+              <text x="600" y="88" text-anchor="middle" class="wn-title">5G Core</text>
+              <text x="600" y="106" text-anchor="middle" class="wn-sub">home network</text>
+            </g>
+            <!-- Fake gNB -->
+            <g class="wnode rogue" id="n-fake">
+              <rect x="55" y="182" width="130" height="58" rx="8" />
+              <rect x="55" y="182" width="130" height="4" rx="2" class="stripe" />
+              <text x="120" y="208" text-anchor="middle" class="wn-title">Fake tower</text>
+              <text x="120" y="226" text-anchor="middle" class="wn-sub">rogue gNB</text>
+            </g>
+            <!-- Attacker -->
+            <g class="wnode rogue" id="n-att">
+              <rect x="55" y="322" width="130" height="58" rx="8" />
+              <rect x="55" y="322" width="130" height="4" rx="2" class="stripe" />
+              <text x="120" y="348" text-anchor="middle" class="wn-title">Attacker</text>
+              <text x="120" y="366" text-anchor="middle" class="wn-sub">captures data</text>
+            </g>
+            <!-- Phone / UE -->
+            <g class="wnode ue" id="n-ue">
+              <rect x="300" y="322" width="120" height="58" rx="8" />
+              <rect x="300" y="322" width="120" height="4" rx="2" class="stripe" />
+              <text x="360" y="346" text-anchor="middle" class="wn-title">Phone</text>
+              <text x="360" y="365" text-anchor="middle" class="wn-sub" id="w-ue-net">5G</text>
+            </g>
+
+            <!-- moving packet(s) for the current step (drawn on top) -->
+            <g id="w-packet-layer"></g>
+          </svg>
+        </div>
+
+        <!-- narration + controls (right side of the player) -->
+        <div class="wside">
+          <div class="card wnarr">
+            <div class="wn-head">
+              <h2 id="w-title">Normal</h2>
+              <span class="wn-step" id="w-step"></span>
+            </div>
+            <p class="wn-main" id="w-narr"></p>
+            <div class="wn-row" id="w-attack-row"><span class="wn-tag tag-attack">Attack</span><span id="w-attack"></span></div>
+            <div class="wn-row"><span class="wn-tag tag-def">Defence</span><span id="w-defense"></span></div>
+
+            <!-- player controls -->
+            <div class="wcontrols">
+              <button class="wbtn" id="w-reset" title="Restart" aria-label="Restart">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M16 5l-7 5 7 5z"/></svg>
+              </button>
+              <button class="wbtn" id="w-prev" title="Previous" aria-label="Previous">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 5l-7 5 7 5z"/></svg>
+              </button>
+              <button class="wbtn wbtn-play" id="w-play" title="Play / pause" aria-label="Play or pause"></button>
+              <button class="wbtn" id="w-next" title="Next" aria-label="Next">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l7 5-7 5z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        </div><!-- /wplayer -->
+      </section>
+
+      <!-- The four lab views are shells in Stage 1; later stages fill them. -->
+      <section class="view" id="view-radio">
+        <h1 class="view-title">Radio Lab</h1>
+        <p class="lead">Lure: how a nearby fake tower can win the signal comparison.</p>
+
+        <details class="howto">
+          <summary>How to use this lab</summary>
+          <ol>
+            <li><b>Drag the red Fake tower</b> on the map toward the phone (or use the slider).</li>
+            <li>Watch the <b>signal bars</b>: as the fake tower gets closer, its bar grows past the legit one.</li>
+            <li>The big banner flips to <b>“Phone is camped on the FAKE tower”</b> and the serving line turns red.</li>
+          </ol>
+          <p class="howto-point">The point: a close, weak tower can beat a far, strong one — the phone only compares signal, it cannot check who is real.</p>
+        </details>
+
+        <!-- Big plain-language verdict banner: the "oh!" moment. -->
+        <div class="verdict" id="radio-verdict"></div>
+
+        <div class="radio-grid">
+          <!-- Left: schematic map of the two towers and the phone. -->
+          <div class="card">
+            <h2>Scene <span class="muted">(drag the red fake tower)</span></h2>
+            <svg id="radio-map" viewBox="0 0 600 380" class="map" aria-label="Towers and phone">
+              <!-- signal lines (drawn first, behind the icons) -->
+              <line id="line-legit" class="siglink" />
+              <line id="line-fake"  class="siglink" />
+              <!-- legitimate tower -->
+              <g id="tower-legit" class="tower legit">
+                <polygon points="90,150 78,220 102,220" />
+                <circle cx="90" cy="150" r="7" />
+                <text x="90" y="245" text-anchor="middle">Legitimate</text>
+                <text x="90" y="262" text-anchor="middle" class="dist" id="map-dist-legit"></text>
+              </g>
+              <!-- fake tower (draggable) -->
+              <g id="tower-fake" class="tower fake draggable">
+                <polygon points="470,110 458,180 482,180" />
+                <circle cx="470" cy="110" r="7" />
+                <text x="470" y="205" text-anchor="middle">Fake</text>
+                <text x="470" y="222" text-anchor="middle" class="dist" id="map-dist-fake"></text>
+              </g>
+              <!-- phone / UE -->
+              <g id="ue" class="ue">
+                <rect x="285" y="300" width="30" height="50" rx="5" />
+                <text x="300" y="372" text-anchor="middle">Phone</text>
+              </g>
+            </svg>
+            <p class="serving-line" id="serving-line"></p>
+
+            <!-- Plain-language signal strength bars. -->
+            <div class="sig-bars">
+              <div class="sig">
+                <div class="sig-head"><span>Legitimate tower</span><span class="sig-dbm" id="sig-legit-dbm"></span></div>
+                <div class="sigmeter"><div class="sigmeter-fill legit" id="sig-legit-fill"></div></div>
+              </div>
+              <div class="sig">
+                <div class="sig-head"><span>Fake tower</span><span class="sig-dbm" id="sig-fake-dbm"></span></div>
+                <div class="sigmeter"><div class="sigmeter-fill fake" id="sig-fake-fill"></div></div>
+              </div>
+            </div>
+            <p class="sig-plain" id="sig-plain"></p>
+          </div>
+
+          <!-- Right: controls. -->
+          <div class="card">
+            <h2>Controls</h2>
+            <p class="muted small" style="margin-top:-4px">Drag the red tower on the map, or fine-tune here.</p>
+
+            <label class="ctl">Fake tower power
+              <span class="ctl-val" id="val-fpower"></span>
+              <input type="range" id="sl-fpower" min="-30" max="20" step="1">
+            </label>
+
+            <label class="ctl">Fake tower distance
+              <span class="ctl-val" id="val-fdist"></span>
+              <input type="range" id="sl-fdist" min="5" max="300" step="1">
+            </label>
+
+            <label class="ctl">Legitimate tower distance
+              <span class="ctl-val" id="val-ldist"></span>
+              <input type="range" id="sl-ldist" min="50" max="400" step="1">
+            </label>
+
+            <button class="btn btn-ghost" id="btn-radio-example">Load default example</button>
+          </div>
+        </div>
+
+        <!-- "Show the math": hidden by default so the room sees the simple view;
+             reveal the real 3GPP-style numbers when asked. -->
+        <button class="btn btn-ghost math-toggle" id="btn-math" aria-expanded="false">
+          Show the calculation
+        </button>
+
+        <div class="math-wrap" id="radio-math" hidden>
+          <!-- Live calculation readout. -->
+          <div class="card">
+            <h2>Calculation</h2>
+            <table class="calc">
+              <thead><tr><th></th><th>Legitimate</th><th>Fake</th></tr></thead>
+              <tbody>
+                <tr><td>Power (dBm)</td><td id="c-lpow"></td><td id="c-fpow"></td></tr>
+                <tr><td>Distance (m)</td><td id="c-ldist"></td><td id="c-fdist"></td></tr>
+                <tr><td>Path loss (dB)</td><td id="c-lpl"></td><td id="c-fpl"></td></tr>
+                <tr><td>RSRP (dBm)</td><td id="c-lrsrp"></td><td id="c-frsrp"></td></tr>
+                <tr><td>Rank</td><td id="c-rs"></td><td id="c-rn"></td></tr>
+              </tbody>
+            </table>
+            <p class="result" id="radio-result"></p>
+            <p class="muted small">
+              PL = 43.3 + 30·log10(d) &nbsp;·&nbsp; RSRP = power − PL &nbsp;·&nbsp;
+              Rs = RSRP<sub>serving</sub> + Qhyst &nbsp;·&nbsp; Rn = RSRP<sub>neighbour</sub> − Qoffset
+              &nbsp;(Qhyst = 2 dB, Qoffset = 0 dB)
+            </p>
+          </div>
+
+          <!-- Graph: fake RSRP vs distance, with the takeover point marked. -->
+          <div class="card">
+            <h2>Fake tower: signal vs distance</h2>
+            <svg id="radio-graph" viewBox="0 0 600 240" class="graph" aria-label="Signal versus distance"></svg>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="view" id="view-identity">
+        <h1 class="view-title">Identity Lab</h1>
+        <p class="lead">Capture: how 4G exposes the identity and 5G protects it.</p>
+
+        <details class="howto">
+          <summary>How to use this lab</summary>
+          <ol>
+            <li>Pick a <b>scenario</b>: 4G, 5G protected, or 5G null scheme.</li>
+            <li>Read the <b>two messages</b> — the tower's <b>request</b>, then the phone's <b>reply</b>.</li>
+            <li>Look at the big banner and the <b>“attacker captured”</b> box: did your real ID leak, or not?</li>
+          </ol>
+          <p class="howto-point">The point: 4G sends the IMSI in the open, 5G hides it with SUCI, and the null scheme leaks it again.</p>
+        </details>
+
+        <div class="card">
+          <h2>Pick a scenario</h2>
+          <div class="seg" id="identity-scenarios">
+            <button class="seg-btn" data-scenario="4g">4G — IMSI exposure</button>
+            <button class="seg-btn" data-scenario="5g">5G — protected SUCI</button>
+            <button class="seg-btn" data-scenario="5g-null">5G — null scheme</button>
+          </div>
+        </div>
+
+        <!-- Big plain-language outcome banner. -->
+        <div class="verdict" id="id-verdict"></div>
+
+        <div class="identity-grid">
+          <!-- The exchange as a simple two-message conversation. -->
+          <div class="card">
+            <h2>What the phone and the fake tower say</h2>
+            <div class="chat">
+              <div class="bubble tower">
+                <div class="who">Fake tower to phone</div>
+                <div class="b-name" id="m1-name"></div>
+                <div class="b-content" id="m1-content"></div>
+              </div>
+              <div class="bubble phone" id="m2-bubble">
+                <div class="who">Phone to fake tower</div>
+                <div class="b-name" id="m2-name"></div>
+                <div class="b-content" id="m2-content"></div>
+              </div>
+            </div>
+            <p class="msg-note" id="id-note"></p>
+          </div>
+
+          <!-- What the attacker literally walks away with. -->
+          <div class="card">
+            <h2>What the attacker captured</h2>
+            <div class="capture" id="id-capture"></div>
+            <p class="attacker" id="identity-attacker"></p>
+          </div>
+        </div>
+
+        <!-- SUCI cryptography panel -->
+        <div class="card suci">
+          <h2>How 5G hides your ID <span class="muted">(real cryptography, in your browser)</span></h2>
+          <p class="muted small" style="margin-top:-4px">
+            Follow the three steps. The phone scrambles its ID, the attacker on the wire
+            sees only scrambled text, and only the real home network can unscramble it.
+          </p>
+
+          <!-- visual lanes: phone -> wire -> home network -->
+          <div class="suci-flow">
+            <div class="suci-lane" id="su-lane-phone">
+              <div class="lane-head">1 · On the phone</div>
+              <div class="lane-val green" id="su-supi">—</div>
+              <div class="lane-cap">Your real ID (SUPI)</div>
+            </div>
+            <div class="lane-arrow">→</div>
+            <div class="suci-lane" id="su-lane-wire">
+              <div class="lane-head">2 · On the wire (attacker sees)</div>
+              <div class="lane-val red" id="su-ct">—</div>
+              <div class="lane-cap" id="su-wire-cap">Scrambled SUCI — useless</div>
+            </div>
+            <div class="lane-arrow">→</div>
+            <div class="suci-lane" id="su-lane-home">
+              <div class="lane-head">3 · At the home network</div>
+              <div class="lane-val green" id="su-dec">—</div>
+              <div class="lane-cap">Unscrambled back to SUPI</div>
+            </div>
+          </div>
+
+          <p class="suci-status" id="su-status">Press “1 · Phone encrypts” to begin.</p>
+
+          <div class="crypto-btns">
+            <button class="btn" id="su-gen">1 · Phone encrypts</button>
+            <button class="btn" id="su-tamper">2 · Attacker tampers (optional)</button>
+            <button class="btn" id="su-decrypt">3 · Home network decrypts</button>
+            <button class="btn btn-ghost" id="su-again">Encrypt again</button>
+          </div>
+
+          <details class="suci-tech">
+            <summary>Show cryptographic details</summary>
+            <table class="kv">
+              <tr><td>Ephemeral public key</td><td id="su-eph" class="hex">—</td></tr>
+              <tr><td>Shared secret</td><td id="su-secret" class="hex">—</td></tr>
+              <tr><td>Encryption key (AES-128)</td><td id="su-enc" class="hex">—</td></tr>
+              <tr><td>Integrity tag (MAC)</td><td id="su-mac" class="hex">—</td></tr>
+            </table>
+            <p class="muted small">
+              ECIES Profile A: X25519 · X9.63 KDF (SHA-256) · AES-128-CTR · HMAC-SHA-256.
+              Every encryption produces a different SUCI.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="view" id="view-downgrade">
+        <h1 class="view-title">Downgrade Lab</h1>
+        <p class="lead">Downgrade: how the device is pushed from 5G to 4G to 2G.</p>
+
+        <details class="howto">
+          <summary>How to use this lab</summary>
+          <ol>
+            <li>Press <b>Run full scenario</b> (or step through with <b>Next</b>).</li>
+            <li>Watch the <b>security meter</b> fall: High → Medium → Low → None.</li>
+            <li>Each <b>timeline</b> row shows the reject message that pushes the phone down a generation.</li>
+          </ol>
+          <p class="howto-point">The point: unprotected reject messages drag the phone from protected 5G all the way to unencrypted 2G.</p>
+        </details>
+
+        <!-- Security meter -->
+        <div class="card">
+          <div class="meter-head">
+            <h2>Security level</h2>
+            <span class="meter-value" id="dg-sec-label"></span>
+          </div>
+          <div class="meter"><div class="meter-fill" id="dg-meter"></div></div>
+          <div class="meter-scale"><span>None</span><span>Low</span><span>Medium</span><span>High</span></div>
+        </div>
+
+        <!-- Timeline of steps -->
+        <div class="card">
+          <h2>Attack timeline</h2>
+          <ol class="timeline" id="dg-timeline"></ol>
+        </div>
+
+        <div class="dg-grid">
+          <!-- Current step message -->
+          <div class="card">
+            <h2>Current step</h2>
+            <div class="msgbox">
+              <div class="msg-head"><span id="dg-from"></span> → <span id="dg-to"></span>
+                <span class="msg-type" id="dg-net"></span></div>
+              <div class="msg-name" id="dg-name"></div>
+              <div class="msg-field"><span>Cause</span><code id="dg-cause"></code></div>
+              <div class="msg-field"><span>Protection</span><code id="dg-content"></code></div>
+              <p class="msg-note" id="dg-result"></p>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="card">
+            <h2>Controls</h2>
+            <div class="dg-controls">
+              <button class="btn btn-ghost" id="dg-prev">Previous</button>
+              <button class="btn btn-ghost" id="dg-next">Next</button>
+              <button class="btn btn-ghost" id="dg-reset">Reset</button>
+              <button class="btn btn-primary" id="dg-full">Run full scenario</button>
+            </div>
+            <p class="muted small">
+              This walkthrough shows the attack with no defences. Turn on defences in the
+              Defence Lab to see each step blocked.
+            </p>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="view" id="view-defence">
+        <h1 class="view-title">Defence Lab</h1>
+        <p class="lead">Defend: switches that reduce the attack, and a detector.</p>
+
+        <details class="howto">
+          <summary>How to use this lab</summary>
+          <ol>
+            <li>Tick one or more <b>defence switches</b>.</li>
+            <li>Press <b>Rerun attack</b>.</li>
+            <li>Watch the <b>matrix</b> cells turn <span class="leak-ok">green (Blocked)</span> and the <b>detector</b> score drop.</li>
+          </ol>
+          <p class="howto-point">The point: defences block individual steps — but none of them stops the first radio lure, because broadcasts are not signed.</p>
+        </details>
+
+        <div class="defence-grid">
+          <!-- Switches -->
+          <div class="card">
+            <h2>Defence switches</h2>
+            <label class="switch"><input type="checkbox" id="df-suci"><span>Use SUCI protection</span>
+              <small>Prevents the 5G null-scheme identity leak.</small></label>
+            <label class="switch"><input type="checkbox" id="df-2g"><span>Disable 2G</span>
+              <small>Prevents the final step to 2G.</small></label>
+            <label class="switch"><input type="checkbox" id="df-5g"><span>5G-only mode</span>
+              <small>Prevents fallback to 4G and 2G. May affect coverage.</small></label>
+            <label class="switch"><input type="checkbox" id="df-enc"><span>Reject unencrypted connections</span>
+              <small>Prevents the A5/0 no-encryption state.</small></label>
+            <button class="btn btn-primary" id="df-rerun">Replay attack</button>
+            <p class="muted small" style="margin-top:10px">
+              Switches take effect instantly. “Replay attack” runs the attack again from 5G
+              and lights up each step in the table below, so you can watch where your
+              defences stop it.
+            </p>
+          </div>
+
+          <!-- Detector -->
+          <div class="card">
+            <h2>Rogue-tower detector</h2>
+            <div class="det-score">
+              <div class="det-dial" id="det-dial"><span id="det-num">0</span></div>
+              <div>
+                <div class="det-class" id="det-class">Safe</div>
+                <div class="muted small">Heuristic score (0–100). Our weights, not a 3GPP standard.</div>
+              </div>
+            </div>
+            <ul class="det-list" id="det-list"></ul>
+            <div id="det-suggest"></div>
+          </div>
+        </div>
+
+        <!-- Comparison matrix -->
+        <div class="card">
+          <h2>What each defence stops</h2>
+          <p class="muted small" style="margin-top:-4px">
+            Each row is one step of the attack. The left column is the attack with
+            <b>no defences</b>; the right column is the attack with <b>the switches you turned on</b>.
+            Turn switches on above and watch red “Attack works” cells turn green “Blocked”.
+          </p>
+          <table class="matrix" id="df-matrix">
+            <thead><tr><th>Attack step</th><th>No defences</th><th>With your defences</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="matrix-note" id="df-matrix-note"></p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Persistent sidebar: shared status panel + live event log.
+         These are visible in every view and update from the shared state. -->
+    <aside class="sidebar">
+      <div class="panel">
+        <h3>Device status</h3>
+        <dl class="status" id="status-panel">
+          <dt>Device</dt><dd id="st-device">—</dd>
+          <dt>Network</dt><dd id="st-network">—</dd>
+          <dt>Serving tower</dt><dd id="st-tower">—</dd>
+          <dt>Identity protection</dt><dd id="st-protection">—</dd>
+          <dt>Security level</dt><dd id="st-security">—</dd>
+          <dt>Attack stage</dt><dd id="st-stage">—</dd>
+        </dl>
+        <button class="btn btn-ghost" id="btn-reset">Reset simulation</button>
+      </div>
+
+      <div class="panel">
+        <h3>Event log</h3>
+        <ul class="eventlog" id="eventlog"></ul>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>

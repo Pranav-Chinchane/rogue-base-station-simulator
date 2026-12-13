@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests — Rogue Base Station Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { padding: 24px; }
+    .summary { font-size: 20px; font-weight: 700; padding: 10px 14px; border-radius: 8px; display: inline-block; }
+    .all-pass { background: rgba(34,197,94,.15); color: var(--green); border: 1px solid var(--green); }
+    .some-fail { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid var(--red); }
+    #results ul { list-style: none; padding: 0; margin: 16px 0 0; }
+    #results li { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    #results li.pass { color: var(--text); }
+    #results li.pass::first-letter {}
+    #results li.pass { }
+    .pass { }
+    #results li.pass { color: #cfe9d6; }
+    #results li.fail { color: var(--red); font-weight: 600; }
+    .detail { color: var(--text-dim); }
+  </style>
+
+  <!-- The app modules under test, then the tests. -->
+  <script src="js/utils.js" defer></script>
+  <script src="js/simulator.js" defer></script>
+  <script src="js/radio.js" defer></script>
+  <script src="js/suci.js" defer></script>
+  <script src="js/identity.js" defer></script>
+  <script src="js/attack.js" defer></script>
+  <script src="js/detector.js" defer></script>
+  <script src="js/defence.js" defer></script>
+  <script src="tests.js" defer></script>
+</head>
+<body>
+  <h1>Test results</h1>
+  <p class="lead">Open this file in Chrome or Edge. Tests run automatically.</p>
+  <div id="results">Running…</div>
+</body>
+</html>
