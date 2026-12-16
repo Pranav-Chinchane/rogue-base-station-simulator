@@ -7,6 +7,9 @@ mechanisms in cellular networks — a safe, software-only simulation.
 > use the test network 001/01. This is an educational tool, not a real cellular
 > interception or network-testing tool.
 
+**Live demo:** https://pranav-chinchane.github.io/rogue-base-station-simulator/
+(tests: https://pranav-chinchane.github.io/rogue-base-station-simulator/tests.html)
+
 ## How to run
 
 1. Open `index.html` in Google Chrome or Microsoft Edge (double-click it).
