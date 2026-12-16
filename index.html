@@ -223,6 +223,16 @@
               <input type="range" id="sl-ldist" min="50" max="400" step="1">
             </label>
 
+            <div class="ctl">Radio environment
+              <span class="ctl-val" id="val-env"></span>
+              <div class="seg seg-sm" id="radio-env">
+                <button class="seg-btn" data-env="open">Open area</button>
+                <button class="seg-btn" data-env="suburban">Suburban</button>
+                <button class="seg-btn" data-env="urban">Urban</button>
+                <button class="seg-btn" data-env="dense">Dense urban</button>
+              </div>
+            </div>
+
             <button class="btn btn-ghost" id="btn-radio-example">Load default example</button>
           </div>
         </div>
@@ -249,7 +259,7 @@
             </table>
             <p class="result" id="radio-result"></p>
             <p class="muted small">
-              PL = 43.3 + 30·log10(d) &nbsp;·&nbsp; RSRP = power − PL &nbsp;·&nbsp;
+              PL = 43.3 + 10·n·log10(d) &nbsp;(<span id="c-n"></span>) &nbsp;·&nbsp; RSRP = power − PL &nbsp;·&nbsp;
               Rs = RSRP<sub>serving</sub> + Qhyst &nbsp;·&nbsp; Rn = RSRP<sub>neighbour</sub> − Qoffset
               &nbsp;(Qhyst = 2 dB, Qoffset = 0 dB)
             </p>
@@ -259,6 +269,20 @@
           <div class="card">
             <h2>Fake tower: signal vs distance</h2>
             <svg id="radio-graph" viewBox="0 0 600 240" class="graph" aria-label="Signal versus distance"></svg>
+          </div>
+
+          <!-- Takeover analysis: how close must the fake tower be, per power level. -->
+          <div class="card">
+            <h2>How close must the fake tower be?</h2>
+            <p class="muted small" id="tk-intro"></p>
+            <table class="calc">
+              <thead><tr><th>Fake tower power</th><th>Wins if closer than</th></tr></thead>
+              <tbody id="tk-body"></tbody>
+            </table>
+            <p class="muted small">
+              d* = 10<sup>(P<sub>fake</sub> − Qoffset − RSRP<sub>legit</sub> − Qhyst − 43.3) / (10·n)</sup>,
+              capped where the fake signal drops below the −110 dBm usable threshold.
+            </p>
           </div>
         </div>
 
@@ -399,6 +423,28 @@
         <div class="card">
           <h2>Attack timeline</h2>
           <ol class="timeline" id="dg-timeline"></ol>
+        </div>
+
+        <!-- Signalling trace: every message so far, like a protocol analyser. -->
+        <div class="card">
+          <div class="meter-head">
+            <h2>Signalling trace <span class="muted">(protocol messages so far)</span></h2>
+            <div class="trace-btns">
+              <button class="btn btn-ghost btn-sm" id="dg-export">Export trace (CSV)</button>
+              <button class="btn btn-primary btn-sm" id="dg-pcap">Export for Wireshark (.pcap)</button>
+            </div>
+          </div>
+          <div class="trace-wrap">
+            <table class="calc trace">
+              <thead><tr><th>No.</th><th>Time (s)</th><th>Source</th><th>Destination</th><th>Protocol</th><th>3GPP spec</th><th>Info</th><th>Bytes (hex)</th></tr></thead>
+              <tbody id="dg-trace"></tbody>
+            </table>
+          </div>
+          <p class="muted small" style="margin-top:10px">
+            Bytes are the real 3GPP encodings of each message. “Export for Wireshark” saves them as a .pcap
+            file: open it in Wireshark and it decodes the messages itself (for example “5GMM cause: N1 mode
+            not allowed (27)” and the leaked IMSI). Registration Request is not exported.
+          </p>
         </div>
 
         <div class="dg-grid">

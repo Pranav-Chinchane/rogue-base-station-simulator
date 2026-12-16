@@ -33,7 +33,8 @@ const Sim = (function () {
       qhyst: 2,            // dB bonus for staying on the current cell
       qoffset: 0,          // dB offset applied to the neighbour
       minThreshold: -110,  // dBm: a cell below this is not usable
-      treselection: 1000   // ms the winner must hold before the phone switches
+      treselection: 1000,  // ms the winner must hold before the phone switches
+      environment: "urban" // path-loss exponent: open | suburban | urban | dense
     },
     radio: {
       plLegit: 0, plFake: 0, rsrpLegit: 0, rsrpFake: 0,

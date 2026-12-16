@@ -6,7 +6,10 @@
    that is CLOSE can be received more strongly than a powerful one FAR away.
 
    Formulas (from idea.md section 7):
-     Path loss   PL   = 43.3 + 30 * log10(distance in metres)
+     Path loss   PL   = 43.3 + 10 * n * log10(distance in metres)
+                 (log-distance model; n = path-loss exponent of the
+                  environment: 2.0 open area, 2.7 suburban, 3.0 urban
+                  (default, = the original 30*log10), 3.5 dense urban)
      Signal      RSRP = tower power (dBm) - PL
      Serving     Rs   = RSRP_serving   + Qhyst
      Neighbour   Rn   = RSRP_neighbour - Qoffset
@@ -16,16 +19,69 @@
 
 const Radio = (function () {
 
+  /* Radio environments for the log-distance path-loss model.
+     n is the path-loss exponent: how fast the signal fades with distance. */
+  const ENVIRONMENTS = {
+    open:     { label: "Open area",   n: 2.0 },
+    suburban: { label: "Suburban",    n: 2.7 },
+    urban:    { label: "Urban",       n: 3.0 },
+    dense:    { label: "Dense urban", n: 3.5 }
+  };
+  const PL0 = 43.3;   // reference loss (dB) at 1 m used by this teaching model
+
+  /* The exponent currently selected in the shared state (default urban, 3.0). */
+  function currentN() {
+    const env = ENVIRONMENTS[Sim.get().config.environment];
+    return env ? env.n : 3.0;
+  }
+
   /* Path loss for a distance in metres. Distances below 1 m are treated as
-     1 m so log10 stays finite (handles zero / invalid input safely). */
-  function pathLoss(distanceM) {
+     1 m so log10 stays finite (handles zero / invalid input safely).
+     n is optional; it defaults to the selected environment. */
+  function pathLoss(distanceM, n) {
     const d = Math.max(1, distanceM);
-    return round(43.3 + 30 * Math.log10(d), 1);
+    const exp = typeof n === "number" ? n : currentN();
+    return round(PL0 + 10 * exp * Math.log10(d), 1);
   }
 
   /* Received signal strength in dBm. */
-  function rsrp(powerDbm, distanceM) {
-    return round(powerDbm - pathLoss(distanceM), 1);
+  function rsrp(powerDbm, distanceM, n) {
+    return round(powerDbm - pathLoss(distanceM, n), 1);
+  }
+
+  /* Takeover distance: the farthest the fake tower can be and still win.
+     Fake wins when  Pf - PL(d) - Qoffset > RSRP_legit + Qhyst,
+     i.e. PL(d) < Pf - Qoffset - RSRP_legit - Qhyst. Solving the log-distance
+     formula for d gives d* = 10^((Pf - Qoffset - RSRP_legit - Qhyst - PL0) / (10 n)).
+     The fake signal must also stay above the usable threshold, which caps d
+     at the distance where RSRP_fake = minThreshold. Returns metres (1 dp). */
+  function takeoverDistance(fakePowerDbm, opts) {
+    const s = Sim.get();
+    const o = opts || {};
+    const n = typeof o.n === "number" ? o.n : currentN();
+    const cfg = s.config;
+    const legit = s.towers.legitimate;
+    const rsrpLegit = typeof o.rsrpLegit === "number"
+      ? o.rsrpLegit : rsrp(legit.power, legit.distance, n);
+    const maxPL = fakePowerDbm - cfg.qoffset - rsrpLegit - cfg.qhyst;
+    const dRank = Math.pow(10, (maxPL - PL0) / (10 * n));
+    const dUsable = Math.pow(10, (fakePowerDbm - cfg.minThreshold - PL0) / (10 * n));
+    return round(Math.min(dRank, dUsable), 1);
+  }
+
+  /* Rows for the "how close must the fake tower be?" table. */
+  function takeoverTable() {
+    return [-20, -10, -5, 0, 10, 20].map(function (p) {
+      return { power: p, distance: takeoverDistance(p) };
+    });
+  }
+
+  function setEnvironment(key) {
+    if (!ENVIRONMENTS[key]) return;
+    Sim.get().config.environment = key;
+    Sim.logEvent("Radio environment set to " + ENVIRONMENTS[key].label +
+      " (n = " + ENVIRONMENTS[key].n + ").");
+    recompute();
   }
 
   /* Recompute every signal value from the current towers, decide the winner,
@@ -128,8 +184,13 @@ const Radio = (function () {
   }
 
   return {
+    ENVIRONMENTS: ENVIRONMENTS,
+    currentN: currentN,
     pathLoss: pathLoss,
     rsrp: rsrp,
+    takeoverDistance: takeoverDistance,
+    takeoverTable: takeoverTable,
+    setEnvironment: setEnvironment,
     recompute: recompute,
     setFakePower: setFakePower,
     setFakeDistance: setFakeDistance,

@@ -257,11 +257,39 @@ function renderRadioPlain(state) {
   setText("sig-plain", plain);
 }
 
+/* Environment selector + the "how close must the fake tower be?" table. */
+function renderRadioAnalysis(state) {
+  const key = state.config.environment;
+  const env = Radio.ENVIRONMENTS[key];
+  document.querySelectorAll("#radio-env .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.env === key);
+  });
+  setText("val-env", "n = " + env.n.toFixed(1));
+  setText("c-n", env.label.toLowerCase() + ", n = " + env.n.toFixed(1));
+
+  const legit = state.towers.legitimate;
+  setText("tk-intro", "Legitimate tower: " + legit.power + " dBm at " + legit.distance +
+    " m (" + state.radio.rsrpLegit + " dBm at the phone), " + env.label.toLowerCase() +
+    " environment. A fake tower closer than the distance below wins the cell ranking.");
+
+  const body = $("tk-body");
+  if (body) {
+    body.innerHTML = "";
+    Radio.takeoverTable().forEach((row) => {
+      const tr = document.createElement("tr");
+      if (row.power === state.towers.fake.power) tr.className = "tk-now";
+      tr.innerHTML = "<td>" + row.power + " dBm</td><td>" + row.distance + " m</td>";
+      body.appendChild(tr);
+    });
+  }
+}
+
 function renderRadio(state) {
   renderRadioMap(state);
   renderRadioCalc(state);
   renderRadioGraph(state);
   renderRadioPlain(state);
+  renderRadioAnalysis(state);
   // keep slider value labels in sync
   setText("val-fpower", state.towers.fake.power + " dBm");
   setText("val-fdist", state.towers.fake.distance + " m");
@@ -463,6 +491,24 @@ function renderDowngrade(state) {
     setText("dg-cause", "—"); setText("dg-content", "—");
     setText("dg-result", "Press Next or Run full scenario to begin.");
   }
+
+  // Signalling trace: every message up to the current step.
+  const tb = $("dg-trace");
+  if (tb) {
+    const rows = Attack.trace(idx);
+    if (!rows.length) {
+      tb.innerHTML = '<tr class="trace-empty"><td colspan="8">No messages yet. Press Next or Run full scenario.</td></tr>';
+    } else {
+      tb.innerHTML = rows.map((r) => {
+        const cls = r.network === "5G" ? "p-5g" : r.network === "4G" ? "p-4g" : "p-2g";
+        return "<tr><td>" + r.no + "</td><td>" + r.time + "</td><td>" + r.source +
+          "</td><td>" + r.destination + '</td><td class="' + cls + '">' + r.protocol +
+          "</td><td>" + r.spec + "</td><td>" + r.info + '</td><td class="hex">' + r.hex + "</td></tr>";
+      }).join("");
+    }
+  }
+  const ex = $("dg-export"); if (ex) ex.disabled = idx < 0;
+  const pc = $("dg-pcap"); if (pc) pc.disabled = Attack.pcapPackets(idx).length === 0;
 
   // Button states.
   const p = $("dg-prev"), n = $("dg-next");
@@ -787,6 +833,12 @@ function initUI() {
     syncRadioSliders(Sim.get());
   });
 
+  // Radio environment (path-loss exponent).
+  $("radio-env").addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (btn) Radio.setEnvironment(btn.dataset.env);
+  });
+
   // Drag the fake tower on the map to change its distance.
   enableTowerDrag();
 
@@ -818,6 +870,25 @@ function initUI() {
   $("dg-next").addEventListener("click", () => { Attack.stopAuto(); Attack.next(); });
   $("dg-reset").addEventListener("click", () => { Attack.stopAuto(); Attack.reset(); });
   $("dg-full").addEventListener("click", () => Attack.runFull());
+  $("dg-export").addEventListener("click", () => {
+    const csv = Attack.traceCsv(Sim.get().attack.stepIndex);
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "signalling-trace.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    Sim.logEvent("Signalling trace exported as CSV.");
+  });
+  $("dg-pcap").addEventListener("click", () => {
+    const idx = Sim.get().attack.stepIndex;
+    const n = Attack.pcapPackets(idx).length;
+    const url = URL.createObjectURL(new Blob([Attack.tracePcap(idx)], { type: "application/vnd.tcpdump.pcap" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "rogue-bts-attack.pcap";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    Sim.logEvent("Exported " + n + " protocol messages for Wireshark (.pcap).");
+  });
 
   // Walkthrough player controls.
   $("w-play").addEventListener("click", () => Walk.togglePlay());

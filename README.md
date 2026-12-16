@@ -17,7 +17,7 @@ The app runs entirely offline from the local file.
 ## How to run the tests
 
 Open `tests.html` in the same browser. The test suite runs automatically and
-shows how many checks passed. All 27 checks should pass, including the real
+shows how many checks passed. All 42 checks should pass, including the real
 cryptography round-trip.
 
 ## What it shows
@@ -27,10 +27,24 @@ The app is one connected story across five views, sharing one simulation state.
 | View | Demonstrates |
 |---|---|
 | **Walkthrough** | The whole attack as an animated, narrated story (lure → capture → downgrade → defence), with labelled packets moving across the network diagram |
-| **Radio Lab** | Lure — drag the fake tower closer and watch a weaker, nearer cell win the signal comparison |
+| **Radio Lab** | Lure — drag the fake tower closer and watch a weaker, nearer cell win the signal comparison; pick a radio environment (path-loss exponent n = 2.0 / 2.7 / 3.0 / 3.5) and see how close the fake tower must be (takeover distance) |
 | **Identity Lab** | Capture — 4G exposes the IMSI, 5G conceals it with SUCI, the null scheme leaks it; plus a real three-step SUCI encrypt → tamper → decrypt demo |
-| **Downgrade Lab** | Downgrade — an animated 5G → 4G → 2G chain with a falling security meter |
+| **Downgrade Lab** | Downgrade — an animated 5G → 4G → 2G chain with a falling security meter and a signalling trace (protocol layer, 3GPP spec and real message bytes; export as CSV or as a .pcap for Wireshark) |
 | **Defence Lab** | Defend — four switches, an animated replay, a "what each defence stops" matrix and a rogue-tower detector |
+
+## Viewing the attack in Wireshark
+
+1. In the Downgrade Lab press **Run full scenario** (or step with **Next**).
+2. Press **Export for Wireshark (.pcap)**; the browser saves `rogue-bts-attack.pcap`.
+3. Double-click the file to open it in Wireshark. Wireshark decodes the six
+   messages itself (NAS-5GS, NAS-EPS, GSM RR), for example
+   *5GMM cause: N1 mode not allowed (27)* and *IMSI: 001010123456789*.
+
+The file uses link type 252 (Wireshark "exported PDU"), so each packet names the
+3GPP dissector to use. Nothing is captured from a radio: the simulator generates
+standard 3GPP message bytes and Wireshark is the independent analyser.
+Registration Request is not exported (its full encoding is not modelled).
+Tested with Wireshark 4.6.9.
 
 ## How it works
 
@@ -53,10 +67,10 @@ css/style.css       the dark dashboard theme
 js/
   utils.js          small helpers
   simulator.js      shared state (single source of truth)
-  radio.js          path loss, RSRP, cell-ranking (Radio Lab)
+  radio.js          path loss (4 environments), RSRP, cell ranking, takeover distance
   suci.js           real SUCI encryption (Identity Lab)
   identity.js       the three identity scenarios
-  attack.js         the downgrade state machine (Downgrade Lab)
+  attack.js         downgrade state machine, signalling trace, Wireshark .pcap export
   defence.js        switches, replay, comparison matrix (Defence Lab)
   walkthrough.js    the animated narrated story (Walkthrough)
   detector.js       event-based rogue-tower detector
@@ -64,12 +78,12 @@ js/
 ```
 
 Project documents: `idea.md` (build specification), `PRD.md` (requirements),
-`SDLC.md` (development lifecycle).
+`SDLC.md` (development lifecycle), `WMN_Activity_Report.docx` / `.pdf` (course activity report).
 
 ## Honest limitations
 
-- The radio model is a simplified educational model, not the full 3GPP cell
-  selection and reselection procedure.
+- The radio model is a simplified educational model (log-distance path loss, no
+  shadowing or fading), not the full 3GPP cell selection and reselection procedure.
 - The SUCI cryptography uses the correct algorithms but is **not** validated
   against the 3GPP TS 33.501 test vectors in this build, and generates a fresh
   home-network key each session.

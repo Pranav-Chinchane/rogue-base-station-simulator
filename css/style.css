@@ -540,3 +540,23 @@ h1, h2, h3 { font-weight: 650; letter-spacing: -0.01em; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---- Radio environment selector, takeover table, signalling trace ---- */
+.seg-sm { margin-top: 8px; gap: 6px; }
+.seg-sm .seg-btn { padding: 6px 10px; font-size: 12.5px; }
+.tk-now td { background: rgba(239,68,68,.08); }
+.trace-wrap { overflow-x: auto; }
+.trace { font-size: 12.5px; }
+.trace td { font-family: var(--mono); font-weight: 500 !important; white-space: nowrap; }
+.trace td:last-child { white-space: normal; min-width: 260px; }
+.trace .p-5g { color: var(--cyan, #38bdf8); }
+.trace .p-4g { color: var(--amber, #f59e0b); }
+.trace .p-2g { color: var(--red, #ef4444); }
+.trace-empty td { color: var(--text-faint) !important; font-family: inherit !important; }
+.btn-sm { padding: 6px 12px; font-size: 12.5px; }
+.trace-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.trace td.hex { color: var(--text-dim); }
+/* Trace: only short columns stay on one line, so the Bytes column fits. */
+.trace td:nth-child(3), .trace td:nth-child(4), .trace td:nth-child(7) { white-space: normal; }
+.trace td:nth-child(7) { min-width: 220px; }
+.trace td.hex { white-space: normal; min-width: 120px; max-width: 170px; word-spacing: 2px; }
