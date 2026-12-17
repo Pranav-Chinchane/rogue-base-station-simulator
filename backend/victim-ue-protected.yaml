@@ -1,0 +1,30 @@
+# =====================================================================
+# Victim UE with SUCI Profile A (concealed identity).
+# Uses the locally built UERANSIM v3.2.7 image (docker_ueransim_v327),
+# because the public ghcr image is v3.2.6 (null scheme only).
+# Stop the null UE first to avoid two UEs with the same IMSI.
+#
+#   docker compose -f victim-ue-protected.yaml up
+# =====================================================================
+services:
+  victim_ue_protected:
+    image: docker_ueransim_v327
+    container_name: victim_ue_protected
+    stdin_open: true
+    tty: true
+    command: ["/UERANSIM/build/nr-ue", "-c", "/mnt/config/ue-protected.yaml"]
+    volumes:
+      - ./config:/mnt/config
+    cap_add:
+      - NET_ADMIN
+    privileged: true
+    devices:
+      - /dev/net/tun
+    networks:
+      default:
+        ipv4_address: 172.22.0.40
+
+networks:
+  default:
+    external: true
+    name: docker_open5gs_default

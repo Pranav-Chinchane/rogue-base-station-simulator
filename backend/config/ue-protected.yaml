@@ -1,0 +1,72 @@
+# =====================================================================
+# VICTIM UE — PROFILE A SUCI scheme  (the identity PROTECTED case)
+# ---------------------------------------------------------------------
+# protectionScheme: 1  ->  ECIES Profile A (Curve25519). The SUPI is
+# ENCRYPTED into the SUCI. In Wireshark the IMSI is NOT visible; you
+# see only the ephemeral public key + ciphertext + MAC. This is the
+# same thing your web app's Identity Lab computes in JavaScript, now
+# proven end-to-end against the Open5GS core.
+#
+# IMPORTANT — key pairing:
+#   homeNetworkPublicKey below MUST be the PUBLIC key that matches the
+#   PRIVATE key configured in the Open5GS UDM (udm/udm.yaml -> hnet:,
+#   key id 1). Open5GS ships a sample key pair. Copy the public key
+#   that corresponds to your udm.yaml private key here, or the UDM will
+#   fail to de-conceal the SUCI. See backend/README.md step 6b.
+# =====================================================================
+
+supi: 'imsi-001011234567895'
+mcc: '001'
+mnc: '01'
+
+protectionScheme: 1          # 1 = ECIES Profile A
+# Public key matching this core's UDM private key (hnet/curve25519-1.key, id 1),
+# derived with: openssl pkey -in curve25519-1.key -pubout -outform DER | tail -c32
+homeNetworkPublicKey: '28ea6090c84ba15d44cb19123a5d1a28c1aa560af6cad33f12afa660b821fa13'
+homeNetworkPublicKeyId: 1
+routingIndicator: '0000'
+
+key: '8baf473f2f8fd09487cccbd7097c6862'
+op:  '11111111111111111111111111111111'   # stored as OPc in the core DB
+opType: 'OPC'
+amf: '8000'
+imei: '356938035643803'
+imeiSv: '4370816125816151'
+
+gnbSearchList:
+  - 172.22.0.33
+
+uacAic:
+  mps: false
+  mcs: false
+uacAcc:
+  normalClass: 0
+  class11: false
+  class12: false
+  class13: false
+  class14: false
+  class15: false
+
+sessions:
+  - type: 'IPv4'
+    apn: 'internet'
+    slice:
+      sst: 1
+
+configured-nssai:
+  - sst: 1
+default-nssai:
+  - sst: 1
+
+integrity:
+  IA1: true
+  IA2: true
+  IA3: true
+ciphering:
+  EA1: true
+  EA2: true
+  EA3: true
+
+integrityMaxRate:
+  uplink: 'full'
+  downlink: 'full'

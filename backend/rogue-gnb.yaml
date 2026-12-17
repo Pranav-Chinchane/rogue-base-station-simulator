@@ -1,0 +1,29 @@
+# =====================================================================
+# Rogue gNB ("fake tower") container.
+# Reuses the docker_ueransim image built by docker_open5gs and joins
+# the same network. Run it AFTER the core (sa-deploy.yaml) and the
+# legit gNB are up.
+#
+#   Run from this backend/ directory:
+#     docker compose -f rogue-gnb.yaml up
+# =====================================================================
+services:
+  rogue_gnb:
+    image: docker_ueransim_v327     # v3.2.7 (supports SUCI Profile A; RLS-compatible with v327 UEs)
+    container_name: rogue_gnb
+    stdin_open: true
+    tty: true
+    command: ["/UERANSIM/build/nr-gnb", "-c", "/mnt/config/rogue-gnb.yaml"]
+    volumes:
+      - ./config:/mnt/config
+    cap_add:
+      - NET_ADMIN
+    privileged: true
+    networks:
+      default:
+        ipv4_address: 172.22.0.33
+
+networks:
+  default:
+    external: true
+    name: docker_open5gs_default

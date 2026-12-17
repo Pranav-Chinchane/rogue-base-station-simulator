@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rogue Base Station Simulator</title>
+  <!-- Space Grotesk (headings) + Inter (UI) + JetBrains Mono (data/hex).
+       Purpose-built for technical dashboards; falls back to system fonts offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 
   <!-- Classic scripts with defer (not ES modules), so the app runs by opening
@@ -18,9 +23,19 @@
   <script src="js/detector.js" defer></script>
   <script src="js/defence.js" defer></script>
   <script src="js/walkthrough.js" defer></script>
+  <script src="js/live-data.js" defer></script>
   <script src="js/ui.js" defer></script>
+  <script src="js/live.js" defer></script>
 </head>
 <body>
+  <!-- Ocean Frost glass background: three slow-drifting colour blobs the
+       frosted panels pick up. Purely decorative; sits behind all content. -->
+  <div class="bg-scene" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
   <!-- Top navigation. Buttons switch views without reloading the page. -->
   <header class="topbar">
     <div class="brand">
@@ -35,6 +50,7 @@
       <button class="nav-btn" data-view="identity">Identity Lab</button>
       <button class="nav-btn" data-view="downgrade">Downgrade Lab</button>
       <button class="nav-btn" data-view="defence">Defence Lab</button>
+      <button class="nav-btn" data-view="live">Live 5G Core</button>
     </nav>
     <span class="live-pill"><i></i>LAB ACTIVE</span>
   </header>
@@ -541,6 +557,60 @@
             <tbody></tbody>
           </table>
           <p class="matrix-note" id="df-matrix-note"></p>
+        </div>
+      </section>
+
+      <section class="view" id="view-live">
+        <h1 class="view-title">Live 5G Core <span class="real-badge">REAL DATA · Open5GS</span></h1>
+        <p class="lead">Not a simulation — this is the actual attack run against a real 5G core.</p>
+
+        <details class="howto">
+          <summary>What am I looking at?</summary>
+          <ol>
+            <li>A real <b>Open5GS 5G core</b> (11 network functions + MongoDB) runs in Docker.</li>
+            <li>A <b>rogue gNB (fake tower)</b> built in UERANSIM registers to it, and a <b>victim phone</b> registers through the fake tower.</li>
+            <li>The phone's identity is captured on the wire with <b>Wireshark</b>. Because the SIM uses the null scheme, the <b>IMSI appears in the clear</b>.</li>
+          </ol>
+          <p class="howto-point">This proves the Radio + Identity labs on genuine 5G software. Setup and commands are in <code>backend/README.md</code>.</p>
+        </details>
+
+        <div class="live-grid">
+          <div class="card">
+            <h2>5G core status</h2>
+            <div class="status" id="live-core"></div>
+            <div class="nf-list" id="live-nfs"></div>
+          </div>
+
+          <div class="card">
+            <h2>Rogue tower (fake gNB)</h2>
+            <dl class="status" id="live-tower"></dl>
+          </div>
+
+          <div class="card">
+            <h2>Subscriber <span class="muted">— from Open5GS MongoDB</span></h2>
+            <table class="kv" id="live-sub"></table>
+          </div>
+
+          <div class="card leak-card" id="live-suci-card">
+            <h2>Captured identity (SUCI)</h2>
+            <div class="seg seg-sm" id="live-suci-toggle">
+              <button class="seg-btn active" data-suci="null">Null scheme (attack)</button>
+              <button class="seg-btn" data-suci="protected">SUCI Profile A (defended)</button>
+            </div>
+            <div id="live-suci" style="margin-top:12px"></div>
+          </div>
+
+          <div class="card live-trace-card">
+            <h2>Real signalling trace <span class="muted">— NGAP / 5G-NAS over SCTP</span></h2>
+            <div class="trace-wrap">
+              <table class="trace" id="live-trace"></table>
+            </div>
+            <div class="trace-btns" style="margin-top:12px">
+              <button class="btn btn-sm" id="live-refresh">Refresh from live core</button>
+              <span class="muted small" id="live-refresh-msg"></span>
+            </div>
+            <p class="muted small" id="live-captured" style="margin-top:10px"></p>
+          </div>
         </div>
       </section>
     </main>

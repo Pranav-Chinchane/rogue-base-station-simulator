@@ -766,6 +766,40 @@ function suciStatus(text, cls) {
   if (s) { s.textContent = text; s.className = "suci-status " + (cls || ""); }
 }
 
+/* Animate the identity travelling across the three SUCI lanes.
+   step 1 = phone encrypts, 2 = attacker tampers, 3 = home decrypts (ok=true/false). */
+function suciFlow(step, ok) {
+  const phone = $("su-lane-phone"), wire = $("su-lane-wire"), home = $("su-lane-home");
+  const arrows = document.querySelectorAll(".suci-flow .lane-arrow");
+  [phone, wire, home].forEach((l) => l && l.classList.remove("active", "fail"));
+  arrows.forEach((a) => a.classList.remove("flow"));
+
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Replay a CSS animation by removing the class, forcing reflow, re-adding it.
+  const reveal = (id) => {
+    const el = $(id); if (!el || reduce) return;
+    el.classList.remove("reveal"); void el.offsetWidth; el.classList.add("reveal");
+  };
+  if (reduce) return;
+
+  if (step === 1) {
+    phone && phone.classList.add("active");
+    if (arrows[0]) arrows[0].classList.add("flow");
+    setTimeout(() => { wire && wire.classList.add("active"); reveal("su-ct"); }, 260);
+    setTimeout(() => { if (arrows[0]) arrows[0].classList.remove("flow"); }, 1700);
+  } else if (step === 2) {
+    wire && wire.classList.add("fail"); reveal("su-ct");
+  } else if (step === 3) {
+    wire && wire.classList.add("active");
+    if (arrows[1]) arrows[1].classList.add("flow");
+    setTimeout(() => {
+      if (arrows[1]) arrows[1].classList.remove("flow");
+      if (ok) { home && home.classList.add("active"); } else { home && home.classList.add("fail"); }
+      reveal("su-dec");
+    }, 720);
+  }
+}
+
 async function generateSuci() {
   try {
     const out = await SUCI.encrypt(Sim.get().identity.supi);
@@ -780,6 +814,7 @@ async function generateSuci() {
     Sim.get().identity.suci = out.suci;
     Sim.logEvent("SUCI generated (identity encrypted).");
     suciStatus("Step 1 done: the phone scrambled " + out.supi + " into a SUCI. On the wire the attacker sees only the scrambled text. Now press step 3 to let the home network decrypt it — or step 2 to tamper first.", "ok");
+    suciFlow(1);
     Sim.notify();
   } catch (err) {
     suciStatus("Crypto error: " + err.message, "bad");
@@ -797,6 +832,7 @@ async function decryptSuci() {
     suciStatus("Step 3: integrity check FAILED — the message was altered on the wire, so the home network rejects it. (" + r.reason + ")", "bad");
     Sim.logEvent("SUCI decryption/verification failed.");
   }
+  suciFlow(3, r.ok);
 }
 
 function tamperSuci() {
@@ -804,6 +840,7 @@ function tamperSuci() {
     setText("su-wire-cap", "Tampered — one byte changed");
     setText("su-dec", "—");
     suciStatus("Step 2 done: the attacker flipped one byte of the SUCI on the wire. Now press step 3 — the integrity check must fail.", "warn");
+    suciFlow(2);
     Sim.logEvent("SUCI ciphertext tampered with.");
   } else {
     suciStatus("Press step 1 first to create a SUCI, then you can tamper with it.", "warn");

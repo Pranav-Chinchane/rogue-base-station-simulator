@@ -1,0 +1,74 @@
+# =====================================================================
+# VICTIM UE — NULL SUCI scheme  (the identity LEAK case)
+# ---------------------------------------------------------------------
+# protectionScheme: 0  ->  the SUPI (IMSI) is placed in the SUCI in the
+# CLEAR. In Wireshark you will literally read the IMSI 001011234567895
+# in the 5G-NAS Registration Request. This is the "fake tower steals
+# your identity" moment, reproduced for real against the Open5GS core.
+#
+# gnbSearchList points at the ROGUE tower (172.22.0.33), so the UE
+# camps on the fake cell.
+#
+# Subscriber values (supi/key/op/amf) MUST match what you provision in
+# the Open5GS WebUI. These match docker_open5gs's .env UE1_* defaults.
+# =====================================================================
+
+supi: 'imsi-001011234567895'
+mcc: '001'
+mnc: '01'
+
+# SUCI scheme 0 = NULL: no home-network key, so the UE sends its SUPI
+# (IMSI) in the CLEAR inside the SUCI -> the identity leaks. This is the
+# attack. (ue-protected.yaml uses scheme 1 to conceal it.)
+protectionScheme: 0
+# scheme 0 ignores the key, but v3.2.7 still wants a valid-length value:
+homeNetworkPublicKey: '28ea6090c84ba15d44cb19123a5d1a28c1aa560af6cad33f12afa660b821fa13'
+homeNetworkPublicKeyId: 0
+routingIndicator: '0000'
+
+# Permanent subscription credentials (must match the WebUI subscriber)
+key: '8baf473f2f8fd09487cccbd7097c6862'
+op:  '11111111111111111111111111111111'   # stored as OPc in the core DB
+opType: 'OPC'
+amf: '8000'
+imei: '356938035643803'
+imeiSv: '4370816125816151'
+
+# Camp on the ROGUE gNB
+gnbSearchList:
+  - 172.22.0.33
+
+uacAic:
+  mps: false
+  mcs: false
+uacAcc:
+  normalClass: 0
+  class11: false
+  class12: false
+  class13: false
+  class14: false
+  class15: false
+
+sessions:
+  - type: 'IPv4'
+    apn: 'internet'
+    slice:
+      sst: 1
+
+configured-nssai:
+  - sst: 1
+default-nssai:
+  - sst: 1
+
+integrity:
+  IA1: true
+  IA2: true
+  IA3: true
+ciphering:
+  EA1: true
+  EA2: true
+  EA3: true
+
+integrityMaxRate:
+  uplink: 'full'
+  downlink: 'full'

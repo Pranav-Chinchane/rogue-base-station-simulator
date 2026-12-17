@@ -1,0 +1,31 @@
+# =====================================================================
+# Victim UE container. Camps on the rogue gNB and registers to the core.
+# Edit the config path to switch between the two demos:
+#   /mnt/config/ue-null.yaml       -> IMSI visible in Wireshark (leak)
+#   /mnt/config/ue-protected.yaml  -> IMSI concealed (SUCI Profile A)
+#
+#   Run from this backend/ directory, AFTER rogue_gnb is up:
+#     docker compose -f victim-ue.yaml up
+# =====================================================================
+services:
+  victim_ue:
+    image: docker_ueransim_v327
+    container_name: victim_ue
+    stdin_open: true
+    tty: true
+    command: ["/UERANSIM/build/nr-ue", "-c", "/mnt/config/ue-null.yaml"]
+    volumes:
+      - ./config:/mnt/config
+    cap_add:
+      - NET_ADMIN
+    privileged: true
+    devices:
+      - /dev/net/tun            # needed for the UE's data-plane TUN device
+    networks:
+      default:
+        ipv4_address: 172.22.0.34
+
+networks:
+  default:
+    external: true
+    name: docker_open5gs_default

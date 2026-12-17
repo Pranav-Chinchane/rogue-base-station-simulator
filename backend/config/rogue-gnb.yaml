@@ -1,0 +1,36 @@
+# =====================================================================
+# ROGUE gNB ("fake tower") — UERANSIM configuration
+# ---------------------------------------------------------------------
+# This is a SECOND gNB that attaches to the SAME Open5GS core as the
+# legitimate tower, but advertises a FORGED cell identity. It plays the
+# role of the attacker's rogue base station.
+#
+# Impersonation trick: same PLMN (001/01) and same TAC (1) as the real
+# tower, so the UE believes it is still "its" network — but a different
+# NR Cell Identity (NCI) and gNB ID. The victim UE (see ue-null.yaml)
+# is pointed at this gNB's link IP, so it camps here and registers.
+# =====================================================================
+
+mcc: '001'          # Mobile Country Code  (test network, same as real tower)
+mnc: '01'           # Mobile Network Code  (same as real tower -> impersonation)
+
+nci: '0x000000020'  # FORGED NR Cell Identity (real tower uses 0x000000010)
+idLength: 32        # gNB ID length in bits
+tac: 1              # Tracking Area Code (same as real tower)
+
+# This rogue container's own IP on the docker_open5gs network.
+# 172.22.0.33 is free in docker_open5gs's 172.22.0.0/24 range.
+linkIp: 172.22.0.33   # Radio Link Simulation (what the UE connects to)
+ngapIp: 172.22.0.33   # N2 interface towards the AMF
+gtpIp:  172.22.0.33   # N3 interface
+
+# The real Open5GS AMF. The rogue tower connects to the operator's own
+# core (the simplest way to show a second tower the UE can choose).
+amfConfigs:
+  - address: 172.22.0.10
+    port: 38412
+
+slices:
+  - sst: 1
+
+ignoreStreamIds: true
